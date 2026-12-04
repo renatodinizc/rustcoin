@@ -83,3 +83,80 @@ impl Add for EllipticPoint {
             .expect("operands of + should be on the same curve")
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use std::assert_matches;
+
+    use super::*;
+
+    const CURVE: EllipticCurve = EllipticCurve { a: 5, b: 7 };
+
+    fn point(x: i64, y: i64) -> EllipticPoint {
+        EllipticPoint::new(CURVE, Some((x, y))).unwrap()
+    }
+
+    fn infinity() -> EllipticPoint {
+        EllipticPoint::new(CURVE, None).unwrap()
+    }
+
+    #[test]
+    fn points_on_the_curve() {
+        assert!(EllipticPoint::new(CURVE, Some((-1, -1))).is_ok());
+        assert!(EllipticPoint::new(CURVE, Some((18, 77))).is_ok());
+        assert_matches!(
+            EllipticPoint::new(CURVE, Some((2, 4))),
+            Err(EllipticCurveError::NotOnCurve { x: 2, y: 4, .. })
+        );
+        assert_matches!(
+            EllipticPoint::new(CURVE, Some((5, 7))),
+            Err(EllipticCurveError::NotOnCurve { x: 5, y: 7, .. })
+        );
+    }
+
+    #[test]
+    fn not_equal() {
+        let p1 = point(-1, -1);
+        let p2 = point(-1, 1);
+        assert!(p1 != p2);
+        assert!(!(p1 != p1));
+    }
+
+    #[test]
+    fn infinity_is_the_identity() {
+        assert_eq!(point(-1, -1) + infinity(), point(-1, -1));
+        assert_eq!(infinity() + point(-1, 1), point(-1, 1));
+    }
+
+    #[test]
+    fn additive_inverses() {
+        assert_eq!(point(-1, -1) + point(-1, 1), infinity());
+    }
+
+    #[test]
+    fn different_x() {
+        assert_eq!(point(2, 5) + point(-1, -1), point(3, -7));
+    }
+
+    #[test]
+    fn same_point() {
+        assert_eq!(point(-1, -1) + point(-1, -1), point(18, 77));
+    }
+
+    #[test]
+    fn vertical_tangent_gives_infinity() {
+        let curve = EllipticCurve { a: 1, b: 2 };
+        let p = EllipticPoint::new(curve, Some((-1, 0))).unwrap();
+        assert_eq!(p + p, EllipticPoint::new(curve, None).unwrap());
+    }
+
+    #[test]
+    fn rejects_points_on_different_curves() {
+        let other = EllipticCurve { a: 0, b: 7 };
+        let p = EllipticPoint::new(other, None).unwrap();
+        assert_matches!(
+            point(-1, -1).checked_add(p),
+            Err(EllipticCurveError::CurveMismatch { .. })
+        );
+    }
+}
