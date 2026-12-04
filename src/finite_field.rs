@@ -1,4 +1,4 @@
-use crate::error::MyError;
+use crate::error::FiniteFieldError;
 use std::ops::{Add, Div, Mul, Sub};
 
 #[derive(PartialEq, Debug, Clone, Copy)]
@@ -8,17 +8,17 @@ pub struct FieldElement {
 }
 
 impl FieldElement {
-    pub fn new(num: u32, prime: u32) -> Result<Self, MyError> {
+    pub fn new(num: u32, prime: u32) -> Result<Self, FiniteFieldError> {
         if num >= prime {
-            return Err(MyError::NumOutOfRange { num, prime });
+            return Err(FiniteFieldError::NumOutOfRange { num, prime });
         }
 
         Ok(Self { num, prime })
     }
 
-    pub fn checked_add(self, rhs: Self) -> Result<Self, MyError> {
+    pub fn checked_add(self, rhs: Self) -> Result<Self, FiniteFieldError> {
         if self.prime != rhs.prime {
-            return Err(MyError::PrimeMismatch {
+            return Err(FiniteFieldError::PrimeMismatch {
                 left: self.prime,
                 right: rhs.prime,
             });
@@ -30,9 +30,9 @@ impl FieldElement {
         })
     }
 
-    pub fn checked_sub(self, rhs: Self) -> Result<Self, MyError> {
+    pub fn checked_sub(self, rhs: Self) -> Result<Self, FiniteFieldError> {
         if self.prime != rhs.prime {
-            return Err(MyError::PrimeMismatch {
+            return Err(FiniteFieldError::PrimeMismatch {
                 left: self.prime,
                 right: rhs.prime,
             });
@@ -46,9 +46,9 @@ impl FieldElement {
         })
     }
 
-    pub fn checked_mul(self, rhs: Self) -> Result<Self, MyError> {
+    pub fn checked_mul(self, rhs: Self) -> Result<Self, FiniteFieldError> {
         if self.prime != rhs.prime {
-            return Err(MyError::PrimeMismatch {
+            return Err(FiniteFieldError::PrimeMismatch {
                 left: self.prime,
                 right: rhs.prime,
             });
@@ -79,13 +79,13 @@ impl FieldElement {
         result
     }
 
-    pub fn checked_div(self, rhs: Self) -> Result<Self, MyError> {
+    pub fn checked_div(self, rhs: Self) -> Result<Self, FiniteFieldError> {
         if rhs.num == 0 {
-            return Err(MyError::DivisionByZero);
+            return Err(FiniteFieldError::DivisionByZero);
         }
 
         if self.prime != rhs.prime {
-            return Err(MyError::PrimeMismatch {
+            return Err(FiniteFieldError::PrimeMismatch {
                 left: self.prime,
                 right: rhs.prime,
             });

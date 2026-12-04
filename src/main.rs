@@ -1,7 +1,6 @@
-use rustcoin::error::MyError;
 use rustcoin::finite_field::FieldElement;
 
-fn main() -> Result<(), MyError> {
+fn main() -> anyhow::Result<()> {
     let a = FieldElement::new(7, 13)?;
     let b = FieldElement::new(6, 13)?;
     println!("{}", a == b);
