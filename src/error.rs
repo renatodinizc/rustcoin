@@ -1,6 +1,6 @@
 use thiserror::Error;
 
-use crate::elliptic_curve::EllipticCurve;
+use crate::{elliptic_curve::EllipticCurve, finite_field::FieldElement};
 
 #[derive(Debug, Error)]
 pub enum FiniteFieldError {
@@ -14,8 +14,13 @@ pub enum FiniteFieldError {
 
 #[derive(Debug, Error)]
 pub enum EllipticCurveError {
-    #[error("({x}, {y}) is not on the curve y^2 = x^3 + {a}x + {b}")]
-    NotOnCurve { x: i64, y: i64, a: i64, b: i64 },
+    #[error("({x:?}, {y:?}) is not on the curve y^2 = x^3 + {a:?}x + {b:?}")]
+    NotOnCurve {
+        x: FieldElement,
+        y: FieldElement,
+        a: FieldElement,
+        b: FieldElement,
+    },
 
     #[error("points are on different curves: {left:?} and {right:?}")]
     CurveMismatch {

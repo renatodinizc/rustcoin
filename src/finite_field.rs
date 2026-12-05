@@ -94,6 +94,10 @@ impl FieldElement {
         // a/b = a * b^-1, and pow(-1) gives b^(p-2) by Fermat's little theorem.
         Ok(self * rhs.pow(-1))
     }
+
+    pub fn is_zero(self) -> bool {
+        self.num == 0
+    }
 }
 
 impl Add for FieldElement {
@@ -120,6 +124,29 @@ impl Mul for FieldElement {
     fn mul(self, rhs: Self) -> Self {
         self.checked_mul(rhs)
             .expect("operands of * should be in the same field")
+    }
+}
+
+// Making impl Mul for u32
+impl Mul<FieldElement> for u32 {
+    type Output = FieldElement;
+
+    fn mul(self, rhs: FieldElement) -> FieldElement {
+        let scalar_as_field_element = FieldElement {
+            num: self % rhs.prime,
+            prime: rhs.prime,
+        };
+
+        scalar_as_field_element * rhs
+    }
+}
+
+// Simply swaps position since we defined above only u32 * FieldElement
+impl Mul<u32> for FieldElement {
+    type Output = Self;
+
+    fn mul(self, rhs: u32) -> Self {
+        rhs * self
     }
 }
 
