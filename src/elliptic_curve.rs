@@ -1,4 +1,4 @@
-use crate::{error::EllipticCurveError, finite_field::FieldElement};
+use crate::{error::EllipticCurveError, finite_field::FieldElement, u512::U512};
 use std::ops::{Add, Mul};
 
 /// An elliptic curve y^2 = x^3 + ax + b, identified by its coefficients a and b.
@@ -84,7 +84,7 @@ impl Add for EllipticPoint {
     }
 }
 
-impl Mul<EllipticPoint> for u32 {
+impl Mul<EllipticPoint> for U512 {
     type Output = EllipticPoint;
 
     /// Double-and-add: walk k's bits from lowest to highest, doubling `current`
@@ -116,7 +116,7 @@ mod tests {
     use super::*;
 
     fn fe(num: u32) -> FieldElement {
-        FieldElement::new(num, 223).unwrap()
+        FieldElement::new(U512::from(num), U512::from(223)).unwrap()
     }
 
     fn curve() -> EllipticCurve {
@@ -199,18 +199,18 @@ mod tests {
     #[test]
     fn scalar_multiplication() {
         let p = point(47, 71);
-        assert_eq!(4 * p, point(194, 51));
-        assert_eq!(8 * p, point(116, 55));
-        assert_eq!(21 * p, infinity());
+        assert_eq!(U512::from(4) * p, point(194, 51));
+        assert_eq!(U512::from(8) * p, point(116, 55));
+        assert_eq!(U512::from(21) * p, infinity());
     }
 
     #[test]
     fn group_generated_by_15_86_has_order_7() {
         let p = point(15, 86);
         for k in 1..7 {
-            assert_ne!(k * p, infinity(), "{k}");
+            assert_ne!(U512::from(k) * p, infinity(), "{k}");
         }
-        assert_eq!(7 * p, infinity());
+        assert_eq!(U512::from(7) * p, infinity());
     }
 
     #[test]

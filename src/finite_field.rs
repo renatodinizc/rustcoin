@@ -1,14 +1,14 @@
-use crate::error::FiniteFieldError;
+use crate::{error::FiniteFieldError, u512::U512};
 use std::ops::{Add, Div, Mul, Sub};
 
 #[derive(PartialEq, Debug, Clone, Copy)]
 pub struct FieldElement {
-    num: u32,
-    prime: u32,
+    num: U512,
+    prime: U512,
 }
 
 impl FieldElement {
-    pub fn new(num: u32, prime: u32) -> Result<Self, FiniteFieldError> {
+    pub fn new(num: U512, prime: U512) -> Result<Self, FiniteFieldError> {
         if num >= prime {
             return Err(FiniteFieldError::NumOutOfRange { num, prime });
         }
@@ -38,7 +38,7 @@ impl FieldElement {
             });
         }
 
-        // Adding `prime` first keeps the u32 from going below zero
+        // Adding `prime` first keeps the U512 from going below zero
         // and doesn't change the result mod prime.
         Ok(Self {
             num: (self.num + self.prime - rhs.num) % self.prime,
@@ -60,20 +60,30 @@ impl FieldElement {
         })
     }
 
-    pub fn pow(self, exp: i64) -> Self {
+    pub fn pow(self, exp: i32) -> Self {
         // a^(p-1) = 1 (Fermat), so only exp mod (p-1) matters.
-        // rem_euclid keeps it in 0..=p-2, turning negative exponents positive.
-        let n = exp.rem_euclid(self.prime as i64 - 1) as u32;
+        // A negative exponent -k is the same as (p-1) - k.
+        let order = self.prime - U512::from(1);
+        let mut n = U512::from(exp.unsigned_abs()) % order;
+        if exp < 0 && n != 0 {
+            n = order - n;
+        }
 
         let mut result = Self {
-            num: 1,
+            num: U512::from(1),
             prime: self.prime,
         };
+        let mut base = self;
 
-        // Use multiplication so the result stops growing
-        // with the exponent and overflowing u32.
-        for _ in 0..n {
-            result = result * self;
+        // Square-and-multiply, the same walk as double-and-add in `k * P`:
+        // go through n's bits from lowest to highest, squaring `base` each
+        // step and multiplying it into `result` when the bit is 1.
+        while n > 0 {
+            if n & 1 == 1 {
+                result = result * base;
+            }
+            base = base * base;
+            n >>= 1;
         }
 
         result
@@ -133,7 +143,7 @@ impl Mul<FieldElement> for u32 {
 
     fn mul(self, rhs: FieldElement) -> FieldElement {
         let scalar_as_field_element = FieldElement {
-            num: self % rhs.prime,
+            num: U512::from(self) % rhs.prime,
             prime: rhs.prime,
         };
 
@@ -166,14 +176,14 @@ mod tests {
     use super::*;
 
     fn fe(num: u32, prime: u32) -> FieldElement {
-        FieldElement::new(num, prime).unwrap()
+        FieldElement::new(U512::from(num), U512::from(prime)).unwrap()
     }
 
     #[test]
     fn rejects_num_outside_field_range() {
         assert_matches!(
-            FieldElement::new(13, 13),
-            Err(FiniteFieldError::NumOutOfRange { num: 13, prime: 13 })
+            FieldElement::new(U512::from(13), U512::from(13)),
+            Err(FiniteFieldError::NumOutOfRange { num, prime }) if num == 13 && prime == 13
         );
     }
 
@@ -217,11 +227,7 @@ mod tests {
     fn fermats_little_theorem() {
         for p in [7, 11, 17, 31] {
             for n in 1..p {
-                assert_eq!(
-                    fe(n, p).pow(i64::from(p) - 1),
-                    fe(1, p),
-                    "{n}^({p}-1) in F{p}"
-                );
+                assert_eq!(fe(n, p).pow(p as i32 - 1), fe(1, p), "{n}^({p}-1) in F{p}");
             }
         }
     }
@@ -235,10 +241,38 @@ mod tests {
     }
 
     #[test]
+    fn arithmetic_in_a_256_bit_field() {
+        let p = U512([
+            0,
+            0,
+            0,
+            0,
+            0xffffffffffffffff,
+            0xffffffffffffffff,
+            0xffffffffffffffff,
+            0xfffffffefffffc2f,
+        ]);
+        let x = U512([
+            0,
+            0,
+            0,
+            0,
+            0x79be667ef9dcbbac,
+            0x55a06295ce870b07,
+            0x029bfcdb2dce28d9,
+            0x59f2815b16f81798,
+        ]);
+        let x = FieldElement::new(x, p).unwrap();
+        let one = FieldElement::new(U512::from(1), p).unwrap();
+        assert_eq!((x + x) - x, x);
+        assert_eq!(x / x, one);
+    }
+
+    #[test]
     fn rejects_elements_of_different_fields() {
         assert_matches!(
             fe(1, 13).checked_add(fe(1, 7)),
-            Err(FiniteFieldError::PrimeMismatch { left: 13, right: 7 })
+            Err(FiniteFieldError::PrimeMismatch { left, right }) if left == 13 && right == 7
         );
     }
 
