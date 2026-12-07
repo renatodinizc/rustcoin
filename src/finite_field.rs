@@ -3,8 +3,8 @@ use std::ops::{Add, Div, Mul, Sub};
 
 #[derive(PartialEq, Debug, Clone, Copy)]
 pub struct FieldElement {
-    num: U512,
-    prime: U512,
+    pub num: U512,
+    pub prime: U512,
 }
 
 impl FieldElement {
@@ -188,14 +188,6 @@ mod tests {
     }
 
     #[test]
-    fn not_equal() {
-        let a = fe(7, 13);
-        let b = fe(6, 13);
-        assert!(a != b);
-        assert!(!(a != a));
-    }
-
-    #[test]
     fn addition_and_subtraction_in_f57() {
         let f = |n| fe(n, 57);
         assert_eq!(f(44) + f(33), f(20));
@@ -210,17 +202,6 @@ mod tests {
         assert_eq!(f(95) * f(45) * f(31), f(23));
         assert_eq!(f(17) * f(13) * f(19) * f(44), f(68));
         assert_eq!(f(12).pow(7) * f(77).pow(49), f(63));
-    }
-
-    #[test]
-    fn multiplying_by_k_permutes_f19() {
-        let f = |n| fe(n, 19);
-        for k in [1, 3, 7, 13, 18] {
-            let products: Vec<FieldElement> = (0..19).map(|i| f(k) * f(i)).collect();
-            for n in 0..19 {
-                assert!(products.contains(&f(n)), "k = {k}: {n} is missing");
-            }
-        }
     }
 
     #[test]

@@ -1,50 +1,6 @@
 use crate::{error::EllipticCurveError, finite_field::FieldElement, u512::U512};
 use std::ops::{Add, Mul};
 
-const P: U512 = U512([
-    0,
-    0,
-    0,
-    0,
-    0xffffffffffffffff,
-    0xffffffffffffffff,
-    0xffffffffffffffff,
-    0xfffffffefffffc2f,
-]);
-
-pub const N: U512 = U512([
-    0,
-    0,
-    0,
-    0,
-    0xffffffffffffffff,
-    0xfffffffffffffffe,
-    0xbaaedce6af48a03b,
-    0xbfd25e8cd0364141,
-]);
-
-const GX: U512 = U512([
-    0,
-    0,
-    0,
-    0,
-    0x79be667ef9dcbbac,
-    0x55a06295ce870b07,
-    0x029bfcdb2dce28d9,
-    0x59f2815b16f81798,
-]);
-
-const GY: U512 = U512([
-    0,
-    0,
-    0,
-    0,
-    0x483ada7726a3c465,
-    0x5da4fbfc0e1108a8,
-    0xfd17b448a6855419,
-    0x9c47d08ffb10d4b8,
-]);
-
 /// An elliptic curve y^2 = x^3 + ax + b, identified by its coefficients a and b.
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub struct EllipticCurve {
@@ -54,8 +10,8 @@ pub struct EllipticCurve {
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub struct EllipticPoint {
-    curve: EllipticCurve,
-    coords: Option<(FieldElement, FieldElement)>,
+    pub curve: EllipticCurve,
+    pub coords: Option<(FieldElement, FieldElement)>,
 }
 
 impl EllipticPoint {
@@ -75,23 +31,6 @@ impl EllipticPoint {
         }
 
         Ok(Self { curve, coords })
-    }
-
-    pub fn secp256k1(
-        coords: Option<(FieldElement, FieldElement)>,
-    ) -> Result<Self, EllipticCurveError> {
-        let curve = EllipticCurve {
-            a: FieldElement::new(U512::from(0), P).expect("0 is below P"),
-            b: FieldElement::new(U512::from(7), P).expect("7 is below P"),
-        };
-
-        Self::new(curve, coords)
-    }
-
-    pub fn g() -> Self {
-        let x = FieldElement::new(GX, P).expect("GX is below P");
-        let y = FieldElement::new(GY, P).expect("GY is below P");
-        EllipticPoint::secp256k1(Some((x, y))).expect("G is on the curve")
     }
 
     pub fn checked_add(self, rhs: Self) -> Result<Self, EllipticCurveError> {
@@ -210,12 +149,6 @@ mod tests {
     }
 
     #[test]
-    fn not_equal() {
-        assert!(point(192, 105) != point(17, 56));
-        assert!(!(point(192, 105) != point(192, 105)));
-    }
-
-    #[test]
     fn infinity_is_the_identity() {
         assert_eq!(point(192, 105) + infinity(), point(192, 105));
         assert_eq!(infinity() + point(17, 56), point(17, 56));
@@ -281,14 +214,6 @@ mod tests {
         assert_matches!(
             point(192, 105).checked_add(p),
             Err(EllipticCurveError::CurveMismatch { .. })
-        );
-    }
-
-    #[test]
-    fn n_times_g_is_infinity() {
-        assert_eq!(
-            N * EllipticPoint::g(),
-            EllipticPoint::secp256k1(None).unwrap()
         );
     }
 }

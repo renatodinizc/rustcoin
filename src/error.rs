@@ -27,4 +27,7 @@ pub enum EllipticCurveError {
         left: EllipticCurve,
         right: EllipticCurve,
     },
+
+    #[error(transparent)]
+    FiniteField(#[from] FiniteFieldError),
 }
