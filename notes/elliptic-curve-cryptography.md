@@ -93,7 +93,7 @@ Why nobody can fake it: r is part of the check itself, so a forger who picks the
 
 ### The archery analogy
 
-The book explains this with an archer who wants to prove they can hit any target, without having people set up a new target for every shot. The trick: write the target on the arrow tip before shooting, then hit it. Anyone can X-ray the arrow afterward and see that the target was chosen before the shot, not painted around wherever the arrow landed.
+A well-known way to explain this is an archer who wants to prove they can hit any target, without having people set up a new target for every shot. The trick: write the target on the arrow tip before shooting, then hit it. Anyone can X-ray the arrow afterward and see that the target was chosen before the shot, not painted around wherever the arrow landed.
 
 | Archery | Signature |
 |---|---|
