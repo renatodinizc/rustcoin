@@ -81,6 +81,11 @@ impl Rem for U512 {
 
     // Long division, one bit at a time.
     fn rem(self, modulus: Self) -> Self {
+        assert!(
+            modulus != 0,
+            "attempt to calculate the remainder with a divisor of zero"
+        );
+
         let mut r = Self::from(0);
         for limb in self.0 {
             for bit in (0..64).rev() {
@@ -139,37 +144,7 @@ impl fmt::Display for U512 {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    const P: U512 = U512([
-        0,
-        0,
-        0,
-        0,
-        0xffffffffffffffff,
-        0xffffffffffffffff,
-        0xffffffffffffffff,
-        0xfffffffefffffc2f,
-    ]);
-    const GX: U512 = U512([
-        0,
-        0,
-        0,
-        0,
-        0x79be667ef9dcbbac,
-        0x55a06295ce870b07,
-        0x029bfcdb2dce28d9,
-        0x59f2815b16f81798,
-    ]);
-    const GY: U512 = U512([
-        0,
-        0,
-        0,
-        0,
-        0x483ada7726a3c465,
-        0x5da4fbfc0e1108a8,
-        0xfd17b448a6855419,
-        0x9c47d08ffb10d4b8,
-    ]);
+    use crate::secp256k1::{GX, GY, P};
 
     #[test]
     fn carries_cross_limbs() {

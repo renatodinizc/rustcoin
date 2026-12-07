@@ -4,7 +4,7 @@ use crate::{elliptic_curve::EllipticCurve, finite_field::FieldElement, u512::U51
 
 #[derive(Debug, Error)]
 pub enum FiniteFieldError {
-    #[error("num {num} not in field range 0 to {}", *prime - U512::from(1))]
+    #[error("num {num} must be less than the prime {prime}")]
     NumOutOfRange { num: U512, prime: U512 },
     #[error("cannot combine elements of different fields: F{left} and F{right}")]
     PrimeMismatch { left: U512, right: U512 },
@@ -14,7 +14,7 @@ pub enum FiniteFieldError {
 
 #[derive(Debug, Error)]
 pub enum EllipticCurveError {
-    #[error("({x:?}, {y:?}) is not on the curve y^2 = x^3 + {a:?}x + {b:?}")]
+    #[error("({}, {}) is not on the curve y^2 = x^3 + {}x + {}", x.num(), y.num(), a.num(), b.num())]
     NotOnCurve {
         x: FieldElement,
         y: FieldElement,
@@ -22,7 +22,10 @@ pub enum EllipticCurveError {
         b: FieldElement,
     },
 
-    #[error("points are on different curves: {left:?} and {right:?}")]
+    #[error(
+        "points are on different curves: y^2 = x^3 + {}x + {} and y^2 = x^3 + {}x + {}",
+        left.a.num(), left.b.num(), right.a.num(), right.b.num()
+    )]
     CurveMismatch {
         left: EllipticCurve,
         right: EllipticCurve,

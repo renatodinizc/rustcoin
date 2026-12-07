@@ -28,7 +28,7 @@ pub const N: U512 = U512([
     0xbfd25e8cd0364141,
 ]);
 
-const GX: U512 = U512([
+pub(crate) const GX: U512 = U512([
     0,
     0,
     0,
@@ -39,7 +39,7 @@ const GX: U512 = U512([
     0x59f2815b16f81798,
 ]);
 
-const GY: U512 = U512([
+pub(crate) const GY: U512 = U512([
     0,
     0,
     0,
@@ -70,36 +70,43 @@ impl EllipticPoint {
     }
 }
 
-pub fn verify(px: U512, py: U512, z: U512, r: U512, s: U512) -> bool {
-    let point = EllipticPoint::secp256k1(Some((px, py))).unwrap();
-    let s_inv = FieldElement::new(s, N).unwrap().pow(-1).num;
+pub fn verify(public_key: EllipticPoint, z: U512, r: U512, s: U512) -> bool {
+    let Ok(s) = FieldElement::new(s, N) else {
+        return false;
+    };
+    let s_inv = s.pow(-1).num();
 
     let u = z * s_inv % N;
     let v = r * s_inv % N;
-    let end_point = u * EllipticPoint::g() + v * point;
+    let end_point = u * EllipticPoint::g() + v * public_key;
 
-    end_point.coords.is_some_and(|(x, _y)| x.num == r)
+    end_point.coords().is_some_and(|(x, _y)| x.num() == r)
 }
 
-pub fn sign(secret: U512, message: U512) -> (U512, U512) {
-    // A fresh random k between 1 and N - 1, using all 256 bits.
-    let k = loop {
-        let [a, b, c, d] = random::<[u64; 4]>();
-        let k = U512([0, 0, 0, 0, a, b, c, d]);
-        if k > 0 && k < N {
-            break k;
-        }
-    };
+pub fn sign(secret: U512, z: U512) -> (U512, U512) {
+    // A fresh random k for this signature only.
+    let k = random_scalar();
 
-    let r = (k * EllipticPoint::g()).coords.unwrap().0.num;
-    let k_inv = FieldElement::new(k, N).unwrap().pow(-1).num;
-    let mut s = (message + r * secret) % N * k_inv % N;
+    let r = (k * EllipticPoint::g()).coords().unwrap().0.num();
+    let k_inv = FieldElement::new(k, N).unwrap().pow(-1).num();
+    let mut s = (z + r * secret) % N * k_inv % N;
 
     if s + s > N {
         s = N - s
     }
 
     (r, s)
+}
+
+// A random number between 1 and N - 1, using all 256 bits.
+fn random_scalar() -> U512 {
+    loop {
+        let [a, b, c, d] = random::<[u64; 4]>();
+        let n = U512([0, 0, 0, 0, a, b, c, d]);
+        if n > 0 && n < N {
+            return n;
+        }
+    }
 }
 
 #[cfg(test)]
@@ -109,16 +116,10 @@ mod tests {
     #[test]
     fn sign_then_verify() {
         // My private key e: a random number between 1 and N - 1.
-        let private_key = loop {
-            let [a, b, c, d] = random::<[u64; 4]>();
-            let e = U512([0, 0, 0, 0, a, b, c, d]);
-            if e > 0 && e < N {
-                break e;
-            }
-        };
+        let private_key = random_scalar();
 
-        // My public key P = e·G. Verification needs both of its coordinates.
-        let (px, py) = (private_key * EllipticPoint::g()).coords.unwrap();
+        // My public key P = e·G.
+        let public_key = private_key * EllipticPoint::g();
 
         // The message hash z. In real use: hash256 of the message's bytes.
         let z = U512([0, 0, 0, 0, 0, 0, 0x1f34052c1240ba76, 0xc23e0e15a9b7a223]);
@@ -128,14 +129,18 @@ mod tests {
         let (r, s) = sign(private_key, z);
 
         // Anyone with P, z and (r, s) can check it, without knowing e.
-        assert!(verify(px.num, py.num, z, r, s));
+        assert!(verify(public_key, z, r, s));
 
         // ...but only for this exact message...
-        assert!(!verify(px.num, py.num, z + U512::from(1), r, s));
+        assert!(!verify(public_key, z + U512::from(1), r, s));
 
         // ...and this exact public key. G itself is the public key of the secret 1.
-        let (gx, gy) = EllipticPoint::g().coords.unwrap();
-        assert!(!verify(gx.num, gy.num, z, r, s));
+        assert!(!verify(EllipticPoint::g(), z, r, s));
+    }
+
+    #[test]
+    fn verify_rejects_s_out_of_range() {
+        assert!(!verify(EllipticPoint::g(), U512::from(1), U512::from(1), N));
     }
 
     #[test]

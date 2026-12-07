@@ -3,8 +3,8 @@ use std::ops::{Add, Div, Mul, Sub};
 
 #[derive(PartialEq, Debug, Clone, Copy)]
 pub struct FieldElement {
-    pub num: U512,
-    pub prime: U512,
+    num: U512,
+    prime: U512,
 }
 
 impl FieldElement {
@@ -14,6 +14,10 @@ impl FieldElement {
         }
 
         Ok(Self { num, prime })
+    }
+
+    pub fn num(self) -> U512 {
+        self.num
     }
 
     pub fn checked_add(self, rhs: Self) -> Result<Self, FiniteFieldError> {
@@ -61,6 +65,11 @@ impl FieldElement {
     }
 
     pub fn pow(self, exp: i32) -> Self {
+        // Fermat's shortcut below only holds for nonzero numbers.
+        if self.is_zero() && exp > 0 {
+            return self;
+        }
+
         // a^(p-1) = 1 (Fermat), so only exp mod (p-1) matters.
         // A negative exponent -k is the same as (p-1) - k.
         let order = self.prime - U512::from(1);
@@ -174,6 +183,7 @@ mod tests {
     use std::assert_matches;
 
     use super::*;
+    use crate::secp256k1::{GX, P};
 
     fn fe(num: u32, prime: u32) -> FieldElement {
         FieldElement::new(U512::from(num), U512::from(prime)).unwrap()
@@ -223,28 +233,8 @@ mod tests {
 
     #[test]
     fn arithmetic_in_a_256_bit_field() {
-        let p = U512([
-            0,
-            0,
-            0,
-            0,
-            0xffffffffffffffff,
-            0xffffffffffffffff,
-            0xffffffffffffffff,
-            0xfffffffefffffc2f,
-        ]);
-        let x = U512([
-            0,
-            0,
-            0,
-            0,
-            0x79be667ef9dcbbac,
-            0x55a06295ce870b07,
-            0x029bfcdb2dce28d9,
-            0x59f2815b16f81798,
-        ]);
-        let x = FieldElement::new(x, p).unwrap();
-        let one = FieldElement::new(U512::from(1), p).unwrap();
+        let x = FieldElement::new(GX, P).unwrap();
+        let one = FieldElement::new(U512::from(1), P).unwrap();
         assert_eq!((x + x) - x, x);
         assert_eq!(x / x, one);
     }

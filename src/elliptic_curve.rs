@@ -10,8 +10,8 @@ pub struct EllipticCurve {
 
 #[derive(Debug, PartialEq, Clone, Copy)]
 pub struct EllipticPoint {
-    pub curve: EllipticCurve,
-    pub coords: Option<(FieldElement, FieldElement)>,
+    curve: EllipticCurve,
+    coords: Option<(FieldElement, FieldElement)>,
 }
 
 impl EllipticPoint {
@@ -31,6 +31,10 @@ impl EllipticPoint {
         }
 
         Ok(Self { curve, coords })
+    }
+
+    pub fn coords(self) -> Option<(FieldElement, FieldElement)> {
+        self.coords
     }
 
     pub fn checked_add(self, rhs: Self) -> Result<Self, EllipticCurveError> {
