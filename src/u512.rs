@@ -6,6 +6,19 @@ use std::ops::{Add, BitAnd, Mul, Rem, ShrAssign, Sub};
 #[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Debug)]
 pub struct U512(pub [u64; 8]);
 
+impl U512 {
+    pub fn from_be_bytes(bytes: &[u8]) -> Self {
+        let mut padded = [0; 64];
+        padded[64 - bytes.len()..].copy_from_slice(bytes);
+        let (limbs, _) = padded.as_chunks::<8>();
+        Self(std::array::from_fn(|i| u64::from_be_bytes(limbs[i])))
+    }
+
+    pub fn to_be_bytes(self) -> [u8; 64] {
+        std::array::from_fn(|i| self.0[i / 8].to_be_bytes()[i % 8])
+    }
+}
+
 impl From<u32> for U512 {
     fn from(value: u32) -> Self {
         Self([0, 0, 0, 0, 0, 0, 0, u64::from(value)])
@@ -172,6 +185,21 @@ mod tests {
             GX.to_string(),
             "55066263022277343669578718895168534326250603453777594175500187360389116729240"
         );
+    }
+
+    #[test]
+    fn bytes_are_big_endian() {
+        let mut expected = [0; 64];
+        expected[62] = 0x01;
+        expected[63] = 0xf4;
+        assert_eq!(U512::from(500).to_be_bytes(), expected);
+
+        let gx = GX.to_be_bytes();
+        assert_eq!(gx[..32], [0; 32]);
+        assert_eq!(gx[32..34], [0x79, 0xbe]);
+
+        assert_eq!(U512::from_be_bytes(&[0x01, 0xf4]), U512::from(500));
+        assert_eq!(U512::from_be_bytes(&gx[32..]), GX);
     }
 
     #[test]
