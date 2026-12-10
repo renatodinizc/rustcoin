@@ -31,6 +31,9 @@ pub enum EllipticCurveError {
         right: EllipticCurve,
     },
 
+    #[error("SEC must be 04 followed by 64 bytes, or 02 or 03 followed by 32 bytes")]
+    InvalidSec,
+
     #[error(transparent)]
     FiniteField(#[from] FiniteFieldError),
 }

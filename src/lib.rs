@@ -4,6 +4,7 @@
 )]
 
 pub mod elliptic_curve;
+pub mod encoding;
 pub mod error;
 pub mod finite_field;
 pub mod secp256k1;

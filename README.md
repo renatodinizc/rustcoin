@@ -2,11 +2,12 @@
 
 A toy Bitcoin implementation in Rust, built from scratch to learn how Bitcoin works under the hood. Work in progress.
 
-So far it covers the cryptography Bitcoin is built on:
+So far it covers the cryptography Bitcoin is built on, and how its keys and signatures are written down:
 
 - finite field arithmetic
 - elliptic curves and point arithmetic
 - secp256k1, Bitcoin's curve, with ECDSA signing and verification
+- serialization: SEC public keys, DER signatures, Base58, addresses and WIF
 
 ## Design
 
@@ -18,6 +19,7 @@ The code is layered, and each module builds only on the one below it:
 | `finite_field` | `FieldElement`: numbers modulo a prime, with +, −, ×, ÷ and powers |
 | `elliptic_curve` | `EllipticCurve` and `EllipticPoint`: point addition and scalar multiplication (double-and-add) |
 | `secp256k1` | Bitcoin's curve parameters, plus ECDSA `sign` and `verify` with low-s signatures |
+| `encoding` | Keys and signatures as bytes and text: SEC (and parsing it back), DER, Base58, addresses and WIF. Hashing uses the `sha2` and `ripemd` crates |
 
 A few choices worth knowing:
 
@@ -29,6 +31,8 @@ A few choices worth knowing:
 ## Notes
 
 [notes/elliptic-curve-cryptography.md](notes/elliptic-curve-cryptography.md) explains the ideas behind the code in plain language: finite fields, elliptic curves, keys and signatures.
+
+[notes/serialization.md](notes/serialization.md) explains in plain language why keys and signatures are written in specific formats: SEC, DER, Base58, addresses and WIF.
 
 ## Disclaimer
 
