@@ -1,3 +1,4 @@
+use crate::error::EncodingError;
 use std::cmp::Ordering;
 use std::fmt;
 use std::ops::{Add, BitAnd, Mul, Rem, ShrAssign, Sub};
@@ -7,15 +8,46 @@ use std::ops::{Add, BitAnd, Mul, Rem, ShrAssign, Sub};
 pub struct U512(pub [u64; 8]);
 
 impl U512 {
-    pub fn from_be_bytes(bytes: &[u8]) -> Self {
+    /// Reads up to 64 big-endian bytes. An empty slice represents zero.
+    /// Returns an error if the input exceeds 64 bytes.
+    pub fn from_be_bytes(bytes: &[u8]) -> Result<Self, EncodingError> {
+        if bytes.len() > 64 {
+            return Err(EncodingError::InvalidLength {
+                length: bytes.len(),
+            });
+        }
+
         let mut padded = [0; 64];
         padded[64 - bytes.len()..].copy_from_slice(bytes);
         let (limbs, _) = padded.as_chunks::<8>();
-        Self(std::array::from_fn(|i| u64::from_be_bytes(limbs[i])))
+        Ok(Self(std::array::from_fn(|i| u64::from_be_bytes(limbs[i]))))
     }
 
     pub fn to_be_bytes(self) -> [u8; 64] {
         std::array::from_fn(|i| self.0[i / 8].to_be_bytes()[i % 8])
+    }
+
+    /// Reads up to 64 little-endian bytes. An empty slice represents zero.
+    /// Returns an error if the input exceeds 64 bytes.
+    pub fn from_le_bytes(bytes: &[u8]) -> Result<Self, EncodingError> {
+        if bytes.len() > 64 {
+            return Err(EncodingError::InvalidLength {
+                length: bytes.len(),
+            });
+        }
+
+        // [2, 1] in little-endian is 258. Our big-endian reader needs [1, 2].
+        // Copy the borrowed input so reversing it does not change the caller's bytes.
+        let mut reversed = bytes.to_vec();
+        reversed.reverse();
+        Self::from_be_bytes(&reversed)
+    }
+
+    /// Returns all 64 bytes, least significant first, with zero padding last.
+    pub fn to_le_bytes(self) -> [u8; 64] {
+        let mut bytes = self.to_be_bytes();
+        bytes.reverse();
+        bytes
     }
 }
 
@@ -156,6 +188,8 @@ impl fmt::Display for U512 {
 
 #[cfg(test)]
 mod tests {
+    use std::assert_matches;
+
     use super::*;
     use crate::secp256k1::{GX, GY, P};
 
@@ -198,8 +232,41 @@ mod tests {
         assert_eq!(gx[..32], [0; 32]);
         assert_eq!(gx[32..34], [0x79, 0xbe]);
 
-        assert_eq!(U512::from_be_bytes(&[0x01, 0xf4]), U512::from(500));
-        assert_eq!(U512::from_be_bytes(&gx[32..]), GX);
+        assert_eq!(U512::from_be_bytes(&[0x01, 0xf4]).unwrap(), U512::from(500));
+        assert_eq!(U512::from_be_bytes(&gx[32..]).unwrap(), GX);
+        assert_eq!(U512::from_be_bytes(&[]).unwrap(), U512::from(0));
+        assert_eq!(
+            U512::from_be_bytes(&[0xff; 64]).unwrap(),
+            U512([u64::MAX; 8])
+        );
+        assert_matches!(
+            U512::from_be_bytes(&[0; 65]),
+            Err(EncodingError::InvalidLength { length: 65 })
+        );
+    }
+
+    #[test]
+    fn bytes_are_little_endian() {
+        assert_eq!(U512::from_le_bytes(&[2, 1]).unwrap(), U512::from(258));
+        assert_eq!(U512::from_le_bytes(&[]).unwrap(), U512::from(0));
+        assert_eq!(U512::from(0).to_le_bytes(), [0; 64]);
+
+        // Exercise both ends of U512, including zero padding between them.
+        let number = U512([1, 0, 0, 0, 0, 0, 0, 258]);
+        let mut bytes = [0; 64];
+        bytes[..2].copy_from_slice(&[2, 1]);
+        bytes[56] = 1;
+        assert_eq!(number.to_le_bytes(), bytes);
+        assert_eq!(U512::from_le_bytes(&bytes).unwrap(), number);
+        assert_eq!(U512([u64::MAX; 8]).to_le_bytes(), [0xff; 64]);
+        assert_eq!(
+            U512::from_le_bytes(&[0xff; 64]).unwrap(),
+            U512([u64::MAX; 8])
+        );
+        assert_matches!(
+            U512::from_le_bytes(&[0; 65]),
+            Err(EncodingError::InvalidLength { length: 65 })
+        );
     }
 
     #[test]

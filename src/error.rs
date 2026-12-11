@@ -3,6 +3,12 @@ use thiserror::Error;
 use crate::{elliptic_curve::EllipticCurve, finite_field::FieldElement, u512::U512};
 
 #[derive(Debug, Error)]
+pub enum EncodingError {
+    #[error("byte length {length} exceeds U512's 64-byte capacity")]
+    InvalidLength { length: usize },
+}
+
+#[derive(Debug, Error)]
 pub enum FiniteFieldError {
     #[error("num {num} must be less than the prime {prime}")]
     NumOutOfRange { num: U512, prime: U512 },

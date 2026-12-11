@@ -5,7 +5,7 @@ use crate::{
     elliptic_curve::EllipticPoint,
     error::EllipticCurveError,
     finite_field::FieldElement,
-    secp256k1::{P, sqrt},
+    secp256k1::{P, random_scalar, sqrt},
     u512::U512,
 };
 
@@ -93,10 +93,10 @@ pub fn parse_sec(sec: &[u8]) -> Result<EllipticPoint, EllipticCurveError> {
         return Err(EllipticCurveError::InvalidSec);
     }
 
-    let x = U512::from_be_bytes(&sec[1..33]);
+    let x = U512::from_be_bytes(&sec[1..33]).map_err(|_| EllipticCurveError::InvalidSec)?;
 
     if sec[0] == 0x04 {
-        let y = U512::from_be_bytes(&sec[33..65]);
+        let y = U512::from_be_bytes(&sec[33..65]).map_err(|_| EllipticCurveError::InvalidSec)?;
         return EllipticPoint::secp256k1(Some((x, y)));
     }
 
@@ -167,6 +167,23 @@ pub fn wif_format(secret: U512, compressed: bool, network: Network) -> String {
     let payload = [&[prefix], &secret.to_be_bytes()[32..], suffix].concat();
 
     encode_base58_checksum(&payload)
+}
+
+/// Generates and prints a fresh testnet address, public key, and private-key WIF.
+pub fn generate_testnet_address() {
+    // The private key is the random number itself, between 1 and N - 1.
+    let private_key = random_scalar();
+    let public_key = private_key * EllipticPoint::g();
+    let sec = sec_compressed_serialization(public_key);
+    let receiving_address = address(&sec, Network::Testnet);
+    let private_key_wif = wif_format(private_key, true, Network::Testnet);
+    let public_key_hex: String = sec.iter().map(|byte| format!("{byte:02x}")).collect();
+
+    println!("private key: {private_key}");
+    println!("Testnet receiving address (give this to the faucet): {receiving_address}");
+    println!("Compressed public key (SEC): {public_key_hex}");
+    println!("Testnet private key (WIF, keep private): {private_key_wif}");
+    println!("Save the WIF before funding this address. Each run generates a new key.");
 }
 
 #[cfg(test)]

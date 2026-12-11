@@ -105,8 +105,8 @@ pub fn sign(secret: U512, z: U512) -> (U512, U512) {
     (r, s)
 }
 
-// A random number between 1 and N - 1, using all 256 bits.
-fn random_scalar() -> U512 {
+/// A random number between 1 and N - 1, suitable for a private key or signing nonce.
+pub fn random_scalar() -> U512 {
     loop {
         let [a, b, c, d] = random::<[u64; 4]>();
         let n = U512([0, 0, 0, 0, a, b, c, d]);
